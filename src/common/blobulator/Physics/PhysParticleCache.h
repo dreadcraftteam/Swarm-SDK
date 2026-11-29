@@ -1,97 +1,97 @@
-//========== Copyright Ilya D. Rosenberg, All rights reserved. ============//
+//==== Blobulator. Copyright 2005-2006, Rosware LLC, All rights reserved. ====//
 //
 // Purpose:
-// 
-//=========================================================================//
+//
+//============================================================================//
 
 #ifndef PHYSPARTICLECACHE_H
 #define PHYSPARTICLECACHE_H
 
-#include "PhysParticle.h"
-#include "../Point3D.h"
 #include "../SmartArray.h"
+#include "../Point3D.h"
+#include "../Implicit/ImpDefines.h"
+#include "PhysParticle.h"
 
-class PhysParticleListNode 
+#define CUBE(a) ((a) * (a) * (a))
+#define MAX_CHECKLIST_DIAMETER 19
+#define MAX_CHECKLIST_SIZE CUBE(MAX_CHECKLIST_DIAMETER)
+
+const int xSize = PARTICLE_CACHE_XSIZE;
+const int ySize = PARTICLE_CACHE_YSIZE;
+const int zSize = PARTICLE_CACHE_ZSIZE;
+
+class PhysParticleListNode
 {
-public:
+  public:
 	PhysParticle* particle;
 	PhysParticleListNode* next;
+	
+	// TODO: shouldn't really be here
 	int mask;
 };
 
-class ArrayItem 
+// TODO: Rather than using pointers here, I should
+// use unsigned shorts that are indexes into the array....
+// it will save lots and lots of memory and really increase
+// performance (as it did in imprenderer)
+struct ArrayItem
 {
 	PhysParticleListNode* particlesHere;
 };
 
-class CheckListItem 
+struct CheckListItem
 {
 	int offset;
 	int mask;
 };
 
-class PhysParticleCache 
+struct PhysParticleAndDist
 {
-public:
+	PhysParticle* particle;
+	float distSq;
+};
+
+class PhysParticleCache
+{
+  // Allocating the array within the class is slower
+  // Probably a static allocation within the class is fine
+
+  public:
 	PhysParticleCache();
-	PhysParticleCache(float p1, float p2);
+	PhysParticleCache(float interactionRadius, float cubeWidth = 0.0f);
+	~PhysParticleCache();
+
+	void setCacheParams(float interactionRadius, float cubeWidth = 0.0f);
+	void setInteractionRadius(float interactionRadius) { setCacheParams(interactionRadius); }
+	void setCubeWidth(float cubeWidth) { setCacheParams(-1.0f, cubeWidth); }
+	void setOffset(Point3D const& offset);
 
 	void beginFrame();
+	void beginTile(int nParticles);
+	void insertParticle(PhysParticle* b);
+	void calcNeighbors(PhysParticle* b, PhysParticle*** neighbors, int* size);
+	void endTile();
 	void endFrame();
 
-	void beginTile(int p1);
-	void endTile();
+	Point3D getOuterDimensions() { return outerDimensions; };
+	Point3D getInnerDimensions() { return innerDimensions; };
+	float getMarginWidth() { return marginWidth; };
 
-	void calcNeighbors(PhysParticle* p1, PhysParticle*** p2, int* p3);
-	void insertParticle(PhysParticle* p1);
-	void setCacheParams(float p1, float p2);
-	void setOffset(Point3D& p1);
-
-	Point3D getInnerDimensions();
-	Point3D getOuterDimensions();
+	inline PhysParticleAndDist* get(PhysParticle *b);
 	
-	float	getMarginWidth();
+ private:
 
-	PhysParticleAndDist* get(PhysParticle* particle) 
-	{
-		static PhysParticleAndDist dists[2000];
-		int size = 0;
-
-		//int cnt = particles_sa.size;
-		//Msg("particles-sa.size = %i", particles_sa.size);
-		/*
-		for (int i = 0; i < particles_sa.size; i++) {
-			
-			float dx = (particle->center[0] - particles_sa[i].particle->center[0]) * (particle->center[0] - particles_sa[i].particle->center[0]);
-			float dy = (particle->center[1] - particles_sa[i].particle->center[1]) * (particle->center[1] - particles_sa[i].particle->center[1]);
-			float dz = (particle->center[2] - particles_sa[i].particle->center[2]) * (particle->center[2] - particles_sa[i].particle->center[2]);
-
-			float distanceSq = dx + dy + dz;
-
-			if (distanceSq <= interactionRadiusSq) {
-				dists[size].particle = particles_closeby_sa2[i];
-				dists[size].distSq = distanceSq;
-				size++;
-			}
-		}*/
-
-		dists[size].particle = nullptr;
-		dists[size].distSq = 0.0f;
-
-		return &dists[0];
-	}
-
-private:
-	void generateCheckList(float p1, float p2);
-
+	void generateCheckList(float cutoff_r, float cube_width);
 	void recalculateBB();
 	void recalculateDimensions();
 
-	ArrayItem* array[100][100];
+	ArrayItem(*array)[ySize][zSize];
+
 	int marginNCubes;
-	int marginWidth;
+	float marginWidth;
 
 	Point3D offset;
+
 	Point3D outerDimensions;
 	Point3D outerBBMins;
 	Point3D outerBBMaxs;
@@ -106,27 +106,30 @@ private:
 	int clearCount;
 
 	int check_list_size;
-	CheckListItem check_list[125];
+	CheckListItem check_list[MAX_CHECKLIST_SIZE];
 
-	float cubeWidth;
-	float oneOverCubeWidth;
+	// TODO: Is it necessary to store these
+	float cubeWidth, oneOverCubeWidth;
 	float interactionRadius;
 	float interactionRadiusSq;
-	SmartArray<PhysParticleListNode, 0, 16> particles_sa;
-	SmartArray<ArrayItem, 0, 16> clear_list_sa;
-	SmartArray<PhysParticle*, 0, 16> particles_closeby_sa2;
+
+	// TODO: I can keep a next particle pointer inside particles to get rid of this array
+	SmartArray<PhysParticleListNode> particles_sa;
+	SmartArray<ArrayItem*> clear_list_sa;
+	SmartArray<PhysParticle*> particles_closeby_sa2;
 };
 
-class PhysParticleCacheFactory 
+class PhysParticleCacheFactory
 {
 public:
-	PhysParticleCache* getCache();
-	void returnCache(PhysParticleCache* pCache);
-
 	static PhysParticleCacheFactory* factory;
+
+	PhysParticleCache* getCache();
+	void returnCache(PhysParticleCache* cache);
 
 private:
 	PhysParticleCacheFactory();
+	SmartArray<PhysParticleCache*> m_caches;
 };
 
 #endif // PHYSPARTICLECACHE_H

@@ -45,6 +45,7 @@ $Configuration
 	{
 		$IgnoreImportLibrary			"TRUE"
 		$AdditionalDependencies			"$BASE winmm.lib"
+		$AdditionalOptions				"/FORCE:MULTIPLE"
 	}
 }
 
@@ -1278,6 +1279,7 @@ $Project
 	
 	$Folder	"Link Libraries"
 	{
+		$Lib		blobulator
 		$Lib		bitmap
 		$Lib		bonesetup
 		$Lib		choreoobjects

@@ -19,6 +19,7 @@ $Group "shaders"
 
 $Group "everything"
 {
+	"blobulator"
 	"client"
 	"fgdlib"
 	"game_shader_dx9"

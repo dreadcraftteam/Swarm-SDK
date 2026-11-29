@@ -1,56 +1,111 @@
-//========== Copyright Ilya D. Rosenberg, All rights reserved. ============//
+//==== Blobulator. Copyright 2005-2006, Rosware LLC, All rights reserved. ====//
 //
-// Purpose:
+// Purpose: 2D projection, 1D lookup particle cache.
 // 
-//=========================================================================//
+// - 11/12/2026, fixed some crashes
+//
+//============================================================================//
 
 #ifndef PROJECTINGPARTICLECACHE_H
 #define PROJECTINGPARTICLECACHE_H
 
+#include "ImpDefines.h"
 #include "ImpParticle.h"
-#include "../Point3D.h"
 #include "../SmartArray.h"
+#include "../Point3D.h"
+#include "../VertexBuffers/VertexBuffer.h"
+#include "tier0/cache_hints.h"
+
+#if (CACHE_MODE == PROJECTING_PARTICLE_CACHE)
+#define START_LOOP_OVER_NEARBY_PARTICLES(ix, iy, iz, pCache, guard)											\
+	short min_center_x = (short(ix) - RENDERER_CLASS::fieldCalcSteps) - 1;									\
+		/* the -1 above is because center_x of particle is rounded down*/									\
+                                                                                                            \
+	PCacheElem_t** cachePlaneElem = &(pCache->cachePlane[(iy)][(iz)]);										\
+	PCacheElem_t* cacheElem = *cachePlaneElem;                                                              \
+	while(cacheElem->prev->center_x >= min_center_x)                                                        \
+	{ cacheElem = cacheElem->prev; } /*First go down until we're at first element in range*/                \
+	while(cacheElem->next->center_x < min_center_x)                                                         \
+	{ cacheElem = cacheElem->next; } /*Then go up*/                                                         \
+	*cachePlaneElem = cacheElem;                                                                            \
+                                                                                                            \
+	short max_center_x = short(ix) + RENDERER_CLASS::fieldCalcSteps;										\
+                                                                                                            \
+	while(cacheElem->center_x <= max_center_x)                                                              \
+	{                                                                                                       \
+		if(cacheElem->bot_x <= (ix) && cacheElem->top_x >= (ix)) /*try single & to avoid two branches!!!*/  \
+		{                                                                                                   \
+			ImpParticle* p = cacheElem->p;                                                                  \
+
+#define END_LOOP_OVER_NEARBY_PARTICLES()    \
+		}                                   \
+		cacheElem = cacheElem->next;        \
+	}                                       \
 
 struct PCacheElem_t
 {
-    /* +00 */ short center_x;
-    /* +02 */ unsigned char bot_x;
-    /* +03 */ unsigned char top_x;
-    /* +04 */ PCacheElem_t* prev;
-    /* +08 */ PCacheElem_t* next;
-    /* +0C */ ImpParticle* p;
+    short center_x;
+	cube_index_t bot_x;
+	cube_index_t top_x;
+
+	PCacheElem_t* prev;
+	PCacheElem_t* next;
+	ImpParticle* p;
+
+#if (CALC_DY_SQ_PLUS_DZ_SQ==1)
+	float dySqPlusDzSq;
+#endif
 };
 
 struct pcache_YZ_t
 {
-    unsigned char y, z;
+	cube_index_t y, z;
 };
 
+typedef PCacheElem_t* PCachePlaneElem_t;
+
+// TODO: The first line here is the more correct, but won't compile
+// typedef PCachePlaneElem_t (*PCachePlane_t)[zsizeP1];
+typedef PCachePlaneElem_t (*PCachePlane_t)[RENDERER_CACHE_ZSIZE+1];
+
+// TODO: Remove public accesses and create proper accessors (once we can get rid of the defines?)
 class ProjectingParticleCache
 {
 public:
-    ProjectingParticleCache();
-    ~ProjectingParticleCache();
+	ProjectingParticleCache();
+	~ProjectingParticleCache();	
 
-    void beginTile();
-    void endTile();
+	void setOffset(Point3D const& offset) {}; // This is here for compatibility with old MCParticleCache
+	void beginTile();
+	void addParticle(ImpParticle* p);
+	void buildCache(float cw, float fieldRadius, Point3D& mins, Point3D& maxs);
+	void endTile();
 
-    void addParticle(ImpParticle* pParticle);
-    void buildCache(float cubewidth, float cutoffR, Point3D& bbmins, Point3D& bbmaxs);
+	void beginSlice(cube_index_t x) {};
+	void endSlice(cube_index_t x) {};
 
 private:
-    void insertIntoCache(ImpParticle* p, float cubewidth, float cutoffR,
-        Point3D& bbmins, Point3D& bbmaxs);
+#if (IMP_PROFILE == 1)
+		int n_tiles;
+		__int64 memory_total;
+#endif
+
+	void insertIntoCache(int particleIndex, ImpParticle* p, float cw, float fieldRadius, Point3D& mins, Point3D& maxs);
+
+	PCacheElem_t* botSentinel;
+	PCacheElem_t* midSentinel;
+	PCacheElem_t* topSentinel;
+
+public: // Made public for the moment
+	SmartArray<ImpParticle*> particles;
+private:
+	SmartArray<PCacheElem_t*> cacheElements;
+	SmartArray<pcache_YZ_t> clearList;
+	int curCacheElement;
 
 public:
-    /* +00 */ PCacheElem_t* botSentinel;
-    /* +04 */ PCacheElem_t* midSentinel;
-    /* +08 */ PCacheElem_t* topSentinel;
-    /* +0C */ SmartArray<ImpParticle*, 0, 16> particles;
-    /* +18 */ SmartArray<PCacheElem_t*, 0, 16> cacheElements;
-    /* +24 */ SmartArray<pcache_YZ_t, 0, 16>   clearList;
-    /* +30 */ int curCacheElement;
-    /* +34 */ PCacheElem_t** cachePlane;
+	PCachePlane_t cachePlane; // Really this shouldn't be public, but ImpRenderer should be a friend of the cache
 };
+#endif // PROJECTING_PARTICLE_CACHE
 
 #endif // PROJECTINGPARTICLECACHE_H

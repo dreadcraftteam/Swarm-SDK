@@ -26,6 +26,7 @@
 #ifdef USE_BLOBULATOR
 #include "../common/blobulator/Physics/PhysParticleCache.h"
 #include "../common/blobulator/Physics/PhysTiler.h"
+#include "../common/blobulator/Physics/PhysParticle.h"
 #endif // USE_BLOBULATOR
 
 #define	MAX_SURFACE_ELEMENTS 1000 //200
@@ -108,6 +109,9 @@ public:
 	CUtlVector< Vector > m_vecSurfacePos;
 	CUtlVector< float > m_flSurfaceV;
 	CUtlVector< float > m_flSurfaceR;
+#ifdef USE_BLOBULATOR
+	SmartArray<PhysParticle> m_imp_particles_sa;
+#endif
 
 	IPhysicsObject* m_pSpheres[MAX_SURFACE_ELEMENTS];
 

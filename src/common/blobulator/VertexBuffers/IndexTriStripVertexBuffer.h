@@ -1,69 +1,78 @@
-//===== Blobulator. Copyright Ilya D. Rosenberg, All rights reserved. =====//
+//==== Blobulator. Copyright 2005-2006, Rosware LLC, All rights reserved. ====//
 //
 // Purpose:
-// 
-//=========================================================================//
+//
+//============================================================================//
 
-#ifndef INDEXTRIVERTEXBUFFER_H
-#define INDEXTRIVERTEXBUFFER_H
+#ifndef INDEXTRISTRIPVERTEXBUFFER_H
+#define INDEXTRISTRIPVERTEXBUFFER_H
 
-#include "../common/blobulator/Implicit/ImpTiler.h"
+#include "../Point3D.h"
+#include "../SmartArray.h"
+#include "../Implicit/ImpDefines.h"
 #include "materialsystem/imesh.h"
+#include "VertexInfo.h"
 
-#include <cstdint>
-#include <cstddef>
+class ImpTile;
 
-struct vbId_t
-{
-    uint16_t id; // +00 — mesh number
-    uint16_t offset; // +02 — vertex offset in mesh
-};
+// If it wasn't for degenerate tris, a vertex would be indexed four times on average.
+// However, if the vertex is the first in a tri-strip, it will be indexed twice.
+// If it is the last, it will be indexed twice, and possibly three times in the case
+// there is an odd number of indecies (to preserve winding). For this reason, I have
+// six times as many indecies as verticies. There is probably more indecies generated
+// per vertex, but it's ok since the limit is the number of indecies, so we shouldn't
+// run out of vertices. This is also true when drawing tris.
+#define MAX_INDICES 32000
+#define MAX_VERTICES (MAX_INDICES/6)
 
 class IndexTriStripVertexBuffer
 {
 public:
-    IndexTriStripVertexBuffer();
-    ~IndexTriStripVertexBuffer();
+	IndexTriStripVertexBuffer(void);
+	~IndexTriStripVertexBuffer(void);
 
-    void beginFrame(void* p1);
-    void endFrame();
+	FORCEINLINE void init();
 
-    void beginCube(unsigned char p1);
-    void endCube();
+	FORCEINLINE void beginFrame(void* pRenderContext);
+	FORCEINLINE void endFrame();
 
-    void beginTile(ImpTile* p1);
-    void endTile();
+	FORCEINLINE void beginTile(ImpTile* tile);
+	FORCEINLINE void endTile();
 
-    void beginVertex(vbId_t* p1);
-    void drawVertex(vbId_t const*);
-    void endVertex(vbId_t* p1);
+	FORCEINLINE void beginCube(cube_index_t slice);
+	FORCEINLINE void endCube();
 
-    bool isIdValid(vbId_t const* p1);
+	FORCEINLINE void beginTriStrip();
+	FORCEINLINE void endTriStrip();
 
-    static void clearId(vbId_t* id);
+	FORCEINLINE static void clearId(vbId_t* vertexId);
+	FORCEINLINE bool isIdValid(const vbId_t* vertexId);
+	FORCEINLINE void drawVertex(const vbId_t* vertexId);
 
-    void setVertexPosition(Point3D& p);
-    void setVertexNormal(Point3D& p);
-    void setVertexTangent(Point3D& p);
-    void setVertexColor(Point3D& p);
-    void setVertexUV(int stage, float u, float v);
-    void setVertexUV(int stage, float u, float v, float w, float q);
+	FORCEINLINE /*vbVertex_t**/ void beginVertex(vbId_t* out_vertexId);
+	FORCEINLINE void setVertexPosition(Point3D& pos);
+	FORCEINLINE void setVertexNormal(Point3D& norm);
+	FORCEINLINE void setVertexTangent(Point3D& tang);
+	FORCEINLINE void setVertexColor(Point3D& color);
+	FORCEINLINE void setVertexUV(float u, float v);
+	FORCEINLINE void endVertex(vbId_t* vertexId);
 
 private:
-    void beginMesh();
-    void endMesh();
+	FORCEINLINE void beginMesh();
+	FORCEINLINE void endMesh();
 
-    /* +00 */ unsigned short m_id;
-    /* +02 */ unsigned short m_vertexBase;
-    /* +04 */ IMesh* m_pMesh;
-    /* +08 */ CMeshBuilder* m_pMeshBuilder;
-    /* +0C */ int m_nUnk0C;
+	unsigned short m_curTime;
+	unsigned short m_nVerticesOutput;
 
-    enum
-    {
-        MAX_VERTS   = 16000,
-        MAX_INDICES = 32000
-    };
+	unsigned short m_lastVertexId;
+	unsigned char m_nVerticesInStrip;
+
+	IMesh* m_pMesh;
+	CMeshBuilder* m_pMeshBuilder;
+
+#if (COUNT_N_INDECIES)
+	int m_nIndeciesOutput;
+#endif
 };
 
-#endif // INDEXTRIVERTEXBUFFER_H
+#endif // INDEXTRISTRIPVERTEXBUFFER_H

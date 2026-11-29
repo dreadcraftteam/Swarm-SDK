@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Blobulator surface rendering
+// Purpose:
 //
 //========================================================================//
 
@@ -15,12 +15,9 @@
 #include "engine/ivdebugoverlay.h"
 
 #ifdef USE_BLOBULATOR
-	#include "../../common/blobulator/Implicit/SweepRenderer.h"
-	#include "../../common/blobulator/Implicit/ProjectingParticleCache.h"
-	#include "../../common/blobulator/Implicit/ImpRenderer.h"
-	#include "../../common/blobulator/Implicit/ImpTiler.h"
-	#include "../../common/blobulator/Implicit/UserFunctions.h"
-	#include "../../common/blobulator/VertexBuffers/IndexTriVertexBuffer.h"
+#include "../../common/blobulator/Implicit/ImpRenderer.h"
+#include "../../common/blobulator/Implicit/ImpTiler.h"
+#include "../../common/blobulator/Implicit/UserFunctions.h"
 #endif // USE_BLOBULATOR
 
 void Surface_Draw(IClientRenderable* pClientRenderable, const Vector& vecRenderOrigin, IMaterial* pMaterial, float flCubeWidth, bool bSurfaceNoParticleCull = false);

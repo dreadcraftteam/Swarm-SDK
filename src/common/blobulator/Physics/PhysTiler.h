@@ -1,106 +1,143 @@
-//========== Copyright Ilya D. Rosenberg, All rights reserved. ============//
+//==== Blobulator. Copyright 2005-2006, Rosware LLC, All rights reserved. ====//
 //
 // Purpose:
-// 
-//=========================================================================//
+//
+//============================================================================//
 
 #ifndef PHYSTILER_H
 #define PHYSTILER_H
 
-#include "PhysParticleCache.h"
-#include "../Point3D.h"
 #include "../SmartArray.h"
 
-class PhysTile 
+class PhysParticle;
+class PhysTiler;
+class PhysParticleCache;
+class PhysTileIterator;
+
+#if(COLOR_PHYS_TILES==1)
+	extern Point3D phys_tile_debug_color;
+#endif
+
+struct TileParticle
+{
+	PhysParticle* p;
+	bool in_margin;
+};
+
+class PhysTile
 {
 public:
-	PhysTile(PhysParticleCache* pCache, int x, int y, int z);
-	~PhysTile();
+	int x, y, z;
+	Point3D center;
+
+#if(COLOR_PHYS_TILES==1)
+	Point3D debug_color;
+#endif
+
+	float dist;
+	SmartArray<TileParticle> tparticles;
+	PhysParticleCache* m_pParticleCache;
+	int n;
 
 	void beginIteration();
+
+	PhysParticle* getNextParticleAndNeighbors(PhysParticle*** neighbors, int* count);
 	void endIteration();
 
-	PhysParticle* getNextParticleAndNeighbors(PhysParticle*** p1, int* p2);
+	PhysTile(PhysParticleCache* _cache, int _x, int _y, int _z) : m_pParticleCache(_cache), x(_x), y(_y), z(_z), n(0) {};
 };
 
-class PhysTiler;
-
-class PhysTileIterator 
+class PhysTiler
 {
+friend class PhysTileIterator;
+
 public:
-private:
-	PhysTileIterator(PhysTiler* pTiler);
+	PhysTiler(PhysParticleCache* cache);
+	PhysTiler(float _interactionRadius, float _cubeWidth = 0.0f);
+	~PhysTiler(void);
 
-	void reset();
-};
-
-class PhysTiler 
-{
-public:
-	PhysTiler(PhysParticleCache* pCache);
-	PhysTiler(float p1, float p2 = 0);
-	~PhysTiler();
-
-	void beginFrame(Point3D& pPos);
+	void setCacheParams(float interactionRadius, float cubeWidth = 0.0f);
+	void setInteractionRadius(float interactionRadius) { setCacheParams(interactionRadius); }
+	void setCubeWidth(float cubeWidth) { setCacheParams(-1.0f, cubeWidth); }
+	void beginFrame(Point3D& _offset);
+	void insertParticle(PhysParticle* p);
+	PhysTileIterator* acquireIterator();
+	void releaseIterator(PhysTileIterator* iterator);
 	void endFrame();
 
-	PhysTileIterator* acquireIterator();
-	void releaseIterator(PhysTileIterator* pIterator);
-
 	void beginIteration();
+	PhysParticle* getNextParticleAndNeighbors(PhysParticle*** neighbors, int* count);
 	void endIteration();
-	
-	PhysParticle* getNextParticleAndNeighbors(PhysParticle*** p1, int* p2);
-
-	void insertParticle(PhysParticle* pParticle);
-	void setCacheParams(float p1, float p2);
-
-	void processTiles()
-	{
-
-	}
-
-	PhysParticleCache* getParticleCache()
-	{
-		return m_pParticleCache;
-	}
 
 private:
-	Point3D calcTileCorner(int x, int y, int z);
-	Point3D calcTileOffset(int x, int y, int z);
-
-	PhysTile* createTile(int x, int y, int z);
-	PhysTile* findTile(int x, int y, int z);
-
 	PhysParticleCache* m_pParticleCache;
-	SmartArray<PhysTile*, 0, 16> tiles;
-	SmartArray<PhysTile*, 0, 16> tile_cache;
-	PhysTileIterator* iterator;
 
+	SmartArray<PhysTile*> tiles;
+	SmartArray<PhysTile*> tile_cache;
+	PhysTileIterator* iterator;
 	bool iterator_active;
+
 	PhysTile* iteration_tile;
 	int iteration_tile_num;
 	int iteration_particle_count;
-	int iteration_num;
-
+	int iteration_particle_num;
+	
 	Point3D offset;
 	Point3D outer_cache_dim;
-	Point3D render_dim;
-
-	float render_margin;
+	Point3D render_dim; // TODO: Rename to inner_cache_dim
+	float render_margin; // TODO: Rename to cache_margin
 	Point3D corner_offset;
+
+	Point3D calcTileCorner(int x, int y, int z);
+	Point3D calcTileOffset(int x, int y, int z);
+
+	void processTile(PhysTile* tile);
+	void processTile(int x, int y, int z);
+
+	PhysTile* findTile(int x, int y, int z);
+	PhysTile* createTile(int x, int y, int z);
 };
 
-class PhysTilerFactory 
+class PhysTileIterator
+{
+	friend class PhysTiler;
+
+private:
+	PhysTileIterator(PhysTiler* _tiler) : n(0), tiler(_tiler)
+	{
+	}
+
+public:
+	PhysTile* getNextTile()
+	{
+		if(n < tiler->tiles.size)
+		{
+			return tiler->tiles[n++];
+		}
+		else
+		{
+			return NULL;
+		}
+	}
+
+private:
+	int n;
+	PhysTiler* tiler;
+
+	void reset() { n = 0; }
+};
+
+class PhysTilerFactory
 {
 public:
-	PhysTiler* getTiler();
-	void returnTiler(PhysTiler* pTiler);
-
 	static PhysTilerFactory* factory;
+
+	PhysTiler* getTiler();
+	void returnTiler(PhysTiler* tiler);
 
 private:
 	PhysTilerFactory();
+	SmartArray<PhysTiler*> m_tilers;
 };
 
 #endif // PHYSTILER_H

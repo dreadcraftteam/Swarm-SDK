@@ -1,6 +1,6 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
-// Purpose: Blobulator surface rendering
+// Purpose:
 //
 //========================================================================//
 
@@ -248,7 +248,8 @@ void Surface_DrawSpheres(IMaterial* pMaterial, float flRadius)
 		sort_particles[i].dist = g_SurfaceRenderParticles[i].center.length(eye);
 	}
 
-	sort_particles.sort<Surface_DrawSpheres_sortParticles_t::C>();
+	Surface_DrawSpheres_sortParticles_t::C sorter;
+	sort_particles.sort(sorter);
 
 	CMatRenderContextPtr pRenderContext(materials);
 
@@ -295,7 +296,7 @@ void Surface_SafeLightCubeUpdate(const Vector& vecRenderOrigin, Vector4D* cached
 	// We sometimes get an invalid ambient lightcube for the isosurface sample point, this func smooths over that
 	// FIXME: this is probably to do with sampling at invalid locations
 	// FIXME: we need more complex lighting data for isosurfaces anyway
-	//        (per-vertex light sample indices ala skinning, or UVWs into a light sample texture)
+	// (per-vertex light sample indices ala skinning, or UVWs into a light sample texture)
 
 	Vector boxColors[6];
 	engine->ComputeLightingCube(vecRenderOrigin, false, boxColors);
@@ -347,22 +348,27 @@ IMaterial* GetDrawMaterial(void)
 {
 	if (r_surface_wireframe.GetBool())
 	{
-		if (r_surface_material.GetInt() < 0)
+		IMaterial* pMat;
+
+		if (r_surface_calc_tile_color.GetInt() == 1)
 		{
-			return materials->FindMaterial("shadertest/wireframe", TEXTURE_GROUP_OTHER);
+			pMat = materials->FindMaterial("shadertest/wireframevertexcolor", TEXTURE_GROUP_OTHER, true);
+
+			if (IsErrorMaterial(pMat))
+			{
+				Error("Failed to load 'shadertest/wireframevertexcolor.vmt'!\n");
+				pMat = materials->FindMaterial("debug/debugvertexcolor", TEXTURE_GROUP_OTHER, true);
+			}
 		}
 		else
 		{
-			return materials->FindMaterial("shadertest/wireframevertexcolornocull", TEXTURE_GROUP_OTHER);
+			pMat = materials->FindMaterial("shadertest/wireframe", TEXTURE_GROUP_OTHER, true);
 		}
-	}
-	else if (strlen(r_surface_shader.GetString()) > 0)
-	{
-		return materials->FindMaterial(r_surface_shader.GetString(), TEXTURE_GROUP_OTHER, true);
+
+		return pMat;
 	}
 	else
 	{
-		// DREADCRAFT: I'm remove missing materials
 		switch (r_surface_material.GetInt())
 		{
 		case 0:
@@ -386,6 +392,8 @@ IMaterial* GetDrawMaterial(void)
 #ifdef USE_BLOBULATOR
 void SetUpImpRendererUserDefinedFuncs(void)
 {
+	// See ImpDefines.h for more information
+#if (RENDER_MODE == RENDER_SWEEP)
 	SweepRenderer::setCalcSignFunc(calcSign);
 	SweepRenderer::setCalcSign2Func(calcSign2);
 
@@ -419,6 +427,75 @@ void SetUpImpRendererUserDefinedFuncs(void)
 		SweepRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_CI_SIZE, calcCornerNormal);
 		SweepRenderer::setCalcVertexFunc(calcVertexNormal);
 	}
+#elif (RENDER_MODE == RENDER_HASH)
+	HashRenderer::setCalcSignFunc(calcSign);
+	HashRenderer::setCalcSign2Func(calcSign2);
+
+	if (r_surface_calc_uv_and_tan.GetBool())
+	{
+		HashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_COLOR_UV_TAN_CI_SIZE, calcCornerNormalColorUVTan);
+		HashRenderer::setCalcVertexFunc(calcVertexNormalNTexCoord4);
+	}
+	else if (r_surface_calc_tan_only.GetBool())
+	{
+		HashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_COLOR_UV_TAN_CI_SIZE, calcCornerNormalColorTanNoUV);
+		HashRenderer::setCalcVertexFunc(calcVertexNormalNColorTanNoUV);
+	}
+	else if (r_surface_calc_color.GetBool())
+	{
+		HashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_COLOR_CI_SIZE, calcCornerNormalColor);
+		HashRenderer::setCalcVertexFunc(calcVertexNormalNColor);
+	}
+	else if (r_surface_calc_hifreq_color.GetBool())
+	{
+		HashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_COLOR_CI_SIZE, calcCornerNormalHiFreqColor);
+		HashRenderer::setCalcVertexFunc(calcVertexNormalNColor);
+	}
+	else if (r_surface_calc_tile_color.GetBool())
+	{
+		HashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_CI_SIZE, calcCornerNormal);
+		HashRenderer::setCalcVertexFunc(calcVertexNormalDebugColor);
+	}
+	else
+	{
+		HashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_CI_SIZE, calcCornerNormal);
+		HashRenderer::setCalcVertexFunc(calcVertexNormal);
+	}
+#elif (RENDER_MODE == RENDER_INF_HASH)
+	InfHashRenderer::setCalcSignFunc(calcSign);
+	InfHashRenderer::setCalcSign2Func(calcSign2);
+
+	if (r_surface_calc_uv_and_tan.GetBool())
+	{
+		InfHashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_COLOR_UV_TAN_CI_SIZE, calcCornerNormalColorUVTan);
+		InfHashRenderer::setCalcVertexFunc(calcVertexNormalNTexCoord4);
+	}
+	else if (r_surface_calc_tan_only.GetBool())
+	{
+		InfHashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_COLOR_UV_TAN_CI_SIZE, calcCornerNormalColorTanNoUV);
+		InfHashRenderer::setCalcVertexFunc(calcVertexNormalNColorTanNoUV);
+	}
+	else if (r_surface_calc_color.GetBool())
+	{
+		InfHashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_COLOR_CI_SIZE, calcCornerNormalColor);
+		InfHashRenderer::setCalcVertexFunc(calcVertexNormalNColor);
+	}
+	else if (r_surface_calc_hifreq_color.GetBool())
+	{
+		InfHashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_COLOR_CI_SIZE, calcCornerNormalHiFreqColor);
+		InfHashRenderer::setCalcVertexFunc(calcVertexNormalNColor);
+	}
+	else if (r_surface_calc_tile_color.GetBool())
+	{
+		InfHashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_CI_SIZE, calcCornerNormal);
+		InfHashRenderer::setCalcVertexFunc(calcVertexNormalDebugColor);
+	}
+	else
+	{
+		InfHashRenderer::setCalcCornerFunc(CALC_CORNER_NORMAL_CI_SIZE, calcCornerNormal);
+		InfHashRenderer::setCalcVertexFunc(calcVertexNormal);
+	}
+#endif
 }
 
 void TransformParticles(float angle, const Vector& center, Vector& transformedCenter, Vector& transformedEye, VMatrix& rotationMatrix, VMatrix& invRotationMatrix)
@@ -459,7 +536,6 @@ void TransformParticles(float angle, const Vector& center, Vector& transformedCe
 void Surface_DrawIsoSurface(IClientRenderable* pClientRenderable, const Vector& vecRenderOrigin, IMaterial* pMaterial, float flCubeWidth)
 {
 	IMaterial* pSpecialMaterial = GetDrawMaterial();
-
 	if (!IsErrorMaterial(pSpecialMaterial))
 	{
 		pMaterial = pSpecialMaterial;
@@ -474,7 +550,6 @@ void Surface_DrawIsoSurface(IClientRenderable* pClientRenderable, const Vector& 
 
 	// Set up rotations and translations and corresponding matrices.
 	Vector transformedCenter = vecRenderOrigin;
-
 	pRenderContext->Translate(vecRenderOrigin.x, vecRenderOrigin.y, vecRenderOrigin.z);
 
 	VMatrix rotationMatrix;
@@ -488,7 +563,6 @@ void Surface_DrawIsoSurface(IClientRenderable* pClientRenderable, const Vector& 
 
 		if (r_surface_rotate_by90.GetBool())
 		{
-			// This is a test mode which locks the rotation to a multiple of 90.
 			angle = float(int((angle + 45.0f) / 90.0f) * 90);
 		}
 
@@ -508,33 +582,53 @@ void Surface_DrawIsoSurface(IClientRenderable* pClientRenderable, const Vector& 
 		angle = 0.0f;
 	}
 
-	// Begin Rendering by initializing the sweepRenderer or Tiler
-	// (depending on whether we're using the tiler)
-
-	// Set global render parameters
+	// See ImpDefines.h for more information
+#if (RENDER_MODE == RENDER_SWEEP)
 	SweepRenderer::setCubeWidth(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_cubewidth.GetFloat());
 	SweepRenderer::setRenderR(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_render_radius.GetFloat());
 	SweepRenderer::setCutoffR(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_cutoff_radius.GetFloat());
+#elif (RENDER_MODE == RENDER_MC)
+	MCRenderer::setCubeWidth(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_cubewidth.GetFloat());
+	MCRenderer::setRenderR(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_render_radius.GetFloat());
+	MCRenderer::setCutoffR(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_cutoff_radius.GetFloat());
+#elif (RENDER_MODE == RENDER_HASH)
+	HashRenderer::setCubeWidth(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_cubewidth.GetFloat());
+	HashRenderer::setRenderR(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_render_radius.GetFloat());
+	HashRenderer::setCutoffR(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_cutoff_radius.GetFloat());
+#elif (RENDER_MODE == RENDER_INF_HASH)
+	InfHashRenderer::setCubeWidth(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_cubewidth.GetFloat());
+	InfHashRenderer::setRenderR(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_render_radius.GetFloat());
+	InfHashRenderer::setCutoffR(flCubeWidth * r_surface_blr_scale.GetFloat() * r_surface_blr_cutoff_radius.GetFloat());
+#endif
 
 	SetUpImpRendererUserDefinedFuncs();
 
 	TransformParticles(angle, vecRenderOrigin, transformedCenter, transformedEye, rotationMatrix, invRotationMatrix);
 
-	// Insert the particles into the tiler/renderer, and do a rendering
-	// pass. If we are tiling, we can also visualize the tiles and slices.
 	if (r_surface_debug_use_tiler.GetBool())
 	{
-		ImpTiler* tiler = ImpTilerFactory::factory->getTiler();
+		ImpTiler* tiler = ImpTilerFactory::GetInstance()->AcquireTiler();
 
-		SweepRenderer* sweepRenderer = tiler->getRenderer();
+		float flBlrScale = r_surface_blr_scale.GetFloat();
+		float flCube = flCubeWidth * flBlrScale * r_surface_blr_cubewidth.GetFloat();       // 6.8
+		float flRenderR = flCubeWidth * flBlrScale * r_surface_blr_render_radius.GetFloat(); // 11.05
+		float flCutoffR = flCubeWidth * flBlrScale * r_surface_blr_cutoff_radius.GetFloat(); // 28.05
 
-		tiler->setMaxNoTilesToDraw(r_surface_debug_max_tiles.GetInt());
-		sweepRenderer->setMaxNoSlicesToDraw(r_surface_debug_max_slices.GetInt());
+		tiler->setCubeWidth(flCube);
+		tiler->setRenderRadius(flRenderR);
+		tiler->setCuttoffRadius(flCutoffR);
 
-		// TODO: Do we always want to center the tiler on 0,0,0?
-		// I guess if we are centering the render coordinates, then the answer
-		// is a yes.
-		tiler->beginFrame(Point3D(0.0f, 0.0f, 0.0f), (void*)&pRenderContext, !(r_surface_debug_draw_margin.GetBool()));
+		tiler->setTileIndexToDraw(r_surface_debug_max_tiles.GetInt());
+
+		// See ImpDefines.h for more information
+#if (DRAW_MODE==DRAW_SORTED_INDEX_TRIS) || (DRAW_MODE==DRAW_MT_INDEX_TRIS) || (DRAW_MODE == DRAW_STRIPS) || (DRAW_MODE == DRAW_INDEX_STRIPS)
+		tiler->setRenderContext((void*)&pRenderContext);
+		tiler->beginFrame(Point3D(0.0f, 0.0f, 0.0f), !(r_surface_debug_use_tiler.GetBool()), false);
+#elif (DRAW_MODE == DRAW_INDEX_TRIS)
+		tiler->setRenderContext((void*)materials->GetRenderContext());
+		tiler->beginFrame(Point3D(0.0f, 0.0f, 0.0f), !(r_surface_debug_use_tiler.GetBool()), false);
+#endif
+
 		for (int i = 0; i < g_SurfaceRenderParticles.Count(); i++)
 		{
 			tiler->insertParticle(&g_SurfaceRenderParticles[i]);
@@ -544,15 +638,13 @@ void Surface_DrawIsoSurface(IClientRenderable* pClientRenderable, const Vector& 
 		{
 			if (r_surface_rotate.GetBool())
 			{
-				tiler->drawSurfaceSorted(Point3D(transformedEye));
+				tiler->drawSurfaceSorted(Point3D(transformedEye), false);
 			}
 			else
 			{
-				tiler->drawSurface();
+				tiler->drawSurface(false);
 			}
 
-			// This is code used for visualizing the boundaries of every tile that's drawn
-			// and maybe in the future, slices within the tiles.
 			if (r_surface_debug_draw_tile_boundaries.GetBool() == true)
 			{
 				for (int i = 0; i < tiler->getNoTiles(); i++)
@@ -563,58 +655,108 @@ void Surface_DrawIsoSurface(IClientRenderable* pClientRenderable, const Vector& 
 					debugoverlay->AddBoxOverlay(overlayCenter + vecRenderOrigin, mins, maxs, QAngle(0, angle, 0), 0, 255, 0, 0, 0);
 				}
 			}
+
+			// dreadcraft; not bad
+			if (r_surface_debug_draw_margin.GetBool())
+			{
+				Vector marginDim = tiler->getRenderDim().AsVector() + Vector(tiler->getRenderMargin(), tiler->getRenderMargin(), tiler->getRenderMargin()) * 2.0f;
+				Vector mins = marginDim * -0.5f;
+				Vector maxs = marginDim * 0.5f;
+				Vector overlayCenter = invRotationMatrix.ApplyRotation(tiler->getLastTilesOffset().AsVector());
+				debugoverlay->AddBoxOverlay(overlayCenter + vecRenderOrigin, mins, maxs, QAngle(0, angle, 0), 0, 255, 255, 0, 0);
+			}
 		}
 		else
 		{
-			tiler->drawTile(0, 0, 0);
+			tiler->drawTile(0, 0, 0, false);
 
-			// This is code used for visualizing the boundaries of the last tile drawn
-			// slices within that tile
 			if (r_surface_debug_max_tiles.GetInt() > 0 || r_surface_debug_tile.GetBool() == false)
 			{
 				Vector overlayCenter = invRotationMatrix.ApplyRotation(tiler->getLastTilesOffset().AsVector());
 				Vector mins = tiler->getRenderDim().AsVector() * -0.5f;
 				Vector maxs = tiler->getRenderDim().AsVector() * 0.5f;
 				debugoverlay->AddBoxOverlay(overlayCenter + vecRenderOrigin, mins, maxs, QAngle(0, angle, 0), 0, 255, 0, 0, 0);
-
-				if (r_surface_debug_max_slices.GetInt() > 0)
-				{
-					Vector sliceMins = mins;
-					Vector sliceMaxs = maxs;
-					sliceMins.x += (sweepRenderer->getLastSliceDrawn() - sweepRenderer->getMarginNCubes()) * sweepRenderer->getCubeWidth();
-					sliceMaxs.x = sliceMins.x + sweepRenderer->getCubeWidth();
-					debugoverlay->AddBoxOverlay(overlayCenter + vecRenderOrigin, sliceMins, sliceMaxs, QAngle(0, angle, 0), 255, 0, 0, 0, 0);
-				}
 			}
 		}
 
-		tiler->endFrame();
-
-		ImpTilerFactory::factory->returnTiler(tiler);
+		tiler->endFrame(false);
+		ImpTilerFactory::GetInstance()->ReleaseTiler(tiler);
 	}
 	else
 	{
-		SweepRenderer* sweepRenderer = ImpRendererFactory::factory->getRenderer();
+		// See ImpDefines.h for more information
+#if (RENDER_MODE == RENDER_SWEEP)
+		SweepRenderer* sweepRenderer = ImpRendererFactory::GetInstance()->AcquireTileRenderer();
 
-		// This is the no tiler version. We just draw the center tile.
-		sweepRenderer->beginFrame(!(r_surface_debug_draw_margin.GetBool()), (void*)&pRenderContext);
+		sweepRenderer->beginFrame(false, (void*)materials->GetRenderContext());
 		sweepRenderer->setOffset(Point3D(0.0f, 0.0f, 0.0f));
-		sweepRenderer->beginTile(NULL);
+		sweepRenderer->beginTile(Point3D(0.0f, 0.0f, 0.0f));
 
 		for (int i = 0; i < g_SurfaceRenderParticles.Count(); i++)
 		{
-			sweepRenderer->addParticle(&(g_SurfaceRenderParticles[i]));
+			sweepRenderer->addParticle(g_SurfaceRenderParticles[i]);
 		}
 
 		sweepRenderer->endTile();
 		sweepRenderer->endFrame();
 
-		ImpRendererFactory::factory->returnRenderer(sweepRenderer);
+		ImpRendererFactory::GetInstance()->ReleaseTileRenderer(sweepRenderer);
+
+#elif (RENDER_MODE == RENDER_MC) 
+		MCRenderer* mcRenderer = ImpRendererFactory::GetInstance()->AcquireTileRenderer();
+
+		mcRenderer->beginFrame(false, (void*)materials->GetRenderContext());
+		mcRenderer->setOffset(Point3D(0.0f, 0.0f, 0.0f));
+		mcRenderer->beginTile(Point3D(0.0f, 0.0f, 0.0f));
+
+		for (int i = 0; i < g_SurfaceRenderParticles.Count(); i++)
+		{
+			mcRenderer->addParticle(&g_SurfaceRenderParticles[i]);
+		}
+
+		mcRenderer->endTile();
+		mcRenderer->endFrame();
+
+		ImpRendererFactory::GetInstance()->ReleaseTileRenderer(mcRenderer);
+#elif (RENDER_MODE == RENDER_HASH) 
+		HashRenderer* hashRenderer = ImpRendererFactory::GetInstance()->AcquireTileRenderer();
+
+		hashRenderer->beginFrame(false, (void*)materials->GetRenderContext());
+		hashRenderer->setOffset(Point3D(0.0f, 0.0f, 0.0f));
+		hashRenderer->beginTile(Point3D(0.0f, 0.0f, 0.0f));
+
+		for (int i = 0; i < g_SurfaceRenderParticles.Count(); i++)
+		{
+			hashRenderer->addParticle(&g_SurfaceRenderParticles[i]);
+		}
+
+		hashRenderer->endTile();
+		hashRenderer->endFrame();
+
+		ImpRendererFactory::GetInstance()->ReleaseTileRenderer(hashRenderer);
+#elif (RENDER_MODE == RENDER_INF_HASH)
+		InfHashRenderer* hashRenderer = ImpRendererFactory::GetInstance()->AcquireTileRenderer();
+
+		hashRenderer->beginFrame(false, (void*)materials->GetRenderContext());
+		hashRenderer->setOffset(Point3D(0.0f, 0.0f, 0.0f));
+		hashRenderer->beginTile(Point3D(0.0f, 0.0f, 0.0f));
+
+		for (int i = 0; i < g_SurfaceRenderParticles.Count(); i++)
+		{
+			hashRenderer->addParticle(&g_SurfaceRenderParticles[i]);
+		}
+
+		hashRenderer->endTile();
+		hashRenderer->endFrame();
+
+		ImpRendererFactory::GetInstance()->ReleaseTileRenderer(hashRenderer);
+#endif
 	}
 
 	// Clean up render context
 	pRenderContext->PopMatrix();
 }
+
 
 void Surface_CullOutOfViewParticles(void)
 {

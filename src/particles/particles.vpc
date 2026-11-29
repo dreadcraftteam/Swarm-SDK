@@ -1,0 +1,118 @@
+//-----------------------------------------------------------------------------
+//	PARTICLES.VPC
+//
+//	Project Script for blobulator library
+//-----------------------------------------------------------------------------
+
+$Macro SRCDIR		".."
+$Macro OUTLIBNAME 	"blobulator"
+
+$include "$SRCDIR\vpc_scripts\source_lib_base.vpc"
+
+
+$Configuration
+{
+	$Compiler
+	{
+		$PreprocessorDefinitions			"$BASE"
+		$AdditionalIncludeDirectories		"$BASE,$SRCDIR\game\client"
+		$ForceIncludes						"tier0\platform.h" [$WIN32||$POSIX]
+		$TreatWarningsAsErrors				"No (/WX-)"
+	}
+}
+
+$Configuration "Release"
+{
+	$Compiler [$WIN32]
+	{
+		// TODO (ilya): I don't think buffer security check is necessary
+		$BufferSecurityCheck				"Yes"
+
+		// TODO (ilya): Should this be set to SSE instead of SSE2?
+		$EnableEnhancedInstructionSet		"Streaming SIMD Extensions 2 (/arch:SSE2)"
+	}
+}
+
+$Project "Blobulator"
+{
+	$Folder	"Source Files"
+	{
+		$File	"Constants.cpp"
+		$File	"FastTrunc.cpp"
+		$File	"HashParticleCache.cpp"
+		$File	"HashRenderer.cpp"
+		$File	"ImpConstTable_Winding.h"
+		$File	"ImpConstTable_Winding_CCW.h"
+		$File	"ImpConstTable_Winding_CCW2.h"
+		$File	"ImpConstTable_Winding_CCW2_tris.h"
+		$File	"ImpParticle.cpp"
+		$File	"ImpRenderer.cpp"
+		$File	"ImpTiler.cpp"
+		$File	"IndexTriStripVertexBuffer.cpp"
+		$File	"IndexTriStripVertexBuffer_inl.h"
+		$File	"IndexTriVertexBuffer.cpp"
+		$File	"IndexTriVertexBuffer_inl.h"
+		$File	"InfHashParticleCache.cpp"
+		$File	"InfHashRenderer.cpp"
+		$File	"LocalBuffer.cpp"
+		$File	"MCParticleCache.cpp"
+		$File	"MCRenderer.cpp"
+		$File	"MTIndexTriVertexBuffer.cpp"
+		$File	"MTIndexTriVertexBuffer_inl.h"
+		$File	"PhysParticle.cpp"
+		$File	"PhysParticleCache.cpp"
+		$File	"PhysTiler.cpp"
+		$File	"ProjectingParticleCache.cpp"
+		$File	"Rand.h"
+		$File	"SideProjectingParticleCache.cpp"
+		$File	"SortedIndexTriVertexBuffer.cpp"
+		$File	"SortedIndexTriVertexBuffer_inl.h"
+		$File	"SweepRenderer.cpp"
+		$File	"Syncro.cpp"
+		$File	"TriStripVertexBuffer.cpp"
+		$File	"TriStripVertexBuffer_inl.h"
+		$File	"UserFunctions.cpp"
+		$File	"VertexBuffer_inl.h"
+		$File	"VolumetricParticleCache.cpp"
+		$File	"VolumetricSweepRenderer.cpp"
+	}
+
+	$Folder	"Header Files"
+	{
+		$File	"$SRCDIR\common\blobulator\Implicit\HashParticleCache.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\HashRenderer.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\ImpDefines.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\ImpParticle.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\ImpRenderer.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\ImpTiler.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\InfHashParticleCache.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\InfHashRenderer.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\MCParticleCache.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\MCRenderer.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\ParticleCache.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\ProjectingParticleCache.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\SideProjectingParticleCache.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\SweepRenderer.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\Syncro.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\UserFunctions.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\VolumetricParticleCache.h"
+		$File	"$SRCDIR\common\blobulator\Implicit\VolumetricSweepRenderer.h"
+		$File	"$SRCDIR\common\blobulator\Index3D.h"
+		$File	"$SRCDIR\common\blobulator\Physics\PhysParticle.h"
+		$File	"$SRCDIR\common\blobulator\Physics\PhysParticleCache.h"
+		$File	"$SRCDIR\common\blobulator\Physics\PhysParticleCache_inl.h"
+		$File	"$SRCDIR\common\blobulator\Physics\PhysTiler.h"
+		$File	"$SRCDIR\common\blobulator\Point3D.h"
+		$File	"$SRCDIR\common\blobulator\SmartArray.h"
+		$File	"$SRCDIR\common\blobulator\Timer.h"
+		$File	"$SRCDIR\common\blobulator\Util\Constants.h"
+		$File	"$SRCDIR\common\blobulator\Util\FastTrunc.h"
+		$File	"$SRCDIR\common\blobulator\VertexBuffers\IndexTriStripVertexBuffer.h"
+		$File	"$SRCDIR\common\blobulator\VertexBuffers\IndexTriVertexBuffer.h"
+		$File	"$SRCDIR\common\blobulator\VertexBuffers\LocalBuffer.h"
+		$File	"$SRCDIR\common\blobulator\VertexBuffers\MTIndexTriVertexBuffer.h"
+		$File	"$SRCDIR\common\blobulator\VertexBuffers\SortedIndexTriVertexBuffer.h"
+		$File	"$SRCDIR\common\blobulator\VertexBuffers\TriStripVertexBuffer.h"
+		$File	"$SRCDIR\common\blobulator\VertexBuffers\VertexBuffer.h"
+	}
+}

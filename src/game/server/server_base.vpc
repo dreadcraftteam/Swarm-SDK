@@ -43,6 +43,7 @@ $Configuration
 	$Linker
 	{
 		$AdditionalDependencies			"$BASE winmm.lib"
+		$AdditionalOptions				"/FORCE:MULTIPLE"
 	}
 }
 
@@ -1140,15 +1141,16 @@ $Project
 	
 	$Folder	"Link Libraries" 
 	{
-		$Lib	bonesetup
-		$Lib	choreoobjects
-		$Lib	dmxloader
-		$Lib	mathlib
-		$Lib	particles
-		$Lib	responserules_runtime
-		$Lib	tier2
-		$Lib	tier3
-		$Lib	vgui_controls
+		$Lib			blobulator
+		$Lib			bonesetup
+		$Lib			choreoobjects
+		$Lib			dmxloader
+		$Lib			mathlib
+		$Lib			particles
+		$Lib			responserules_runtime
+		$Lib			tier2
+		$Lib			tier3
+		$Lib			vgui_controls
 		$ImpLibexternal steam_api
 	}
 }

@@ -1,101 +1,152 @@
-//========== Copyright Ilya D. Rosenberg, All rights reserved. ============//
+//==== Blobulator. Copyright 2005-2006, Rosware LLC, All rights reserved. ====//
 //
 // Purpose:
-// 
-//=========================================================================//
+//
+//============================================================================//
 
 #ifndef IMPTILER_H
 #define IMPTILER_H
 
-#include "ImpParticle.h"
 #include "../SmartArray.h"
-#include "../Point3D.h"
+#include "../VertexBuffers/VertexBuffer.h"
+#include "ImpDefines.h"
+#include "ImpRenderer.h"
+#include "materialsystem/imaterialsystem.h"
 
-class SweepRenderer;
+// CThreadFastMutex can be a typedef on some platforms, don't forward declare it.
+#include "tier0/threadtools.h"
+
+class ImpParticle;
+extern Point3D tile_debug_color;
 
 class ImpTile
 {
 public:
-    ImpTile(int x, int y, int z);
-    ~ImpTile();
+	ImpTile(int _x, int _y, int _z);
+	~ImpTile();
 
-    /* +00 */ bool done;
-    /* +04 */ int x, y, z;
-    /* +10 */ Point3D center;
-    /* +20 */ bool old_tile;
-    /* +30 */ Point3D debug_color;
-    /* +40 */ float dist;
-    /* +44 */ SmartArray<ImpParticle*, 0, 16> particles;
+	bool done;
+	int x, y, z;
+	Point3D center;
+
+#if(COLOR_TILES==1)
+	bool old_tile;
+	Point3D debug_color;
+#endif
+
+	float dist;
+	SmartArray<ImpParticle*> particles;
+
+	BLOB_RENDERER_CLASS * m_pRenderer;
+
+#if (MT_ENABLED == 1)
+		SmartArray<vbBuffer_t*> buffers;
+#endif
 };
 
-class ImpTiler
+class ImpTiler : public CAlignedNewDelete<16>
 {
 public:
-    ImpTiler(SweepRenderer* pSweepRenderer);
-    ~ImpTiler();
+	ImpTiler();
+	~ImpTiler(void);
 
-    void beginFrame(Point3D& _offset, void* pRenderContext, bool tile_mode);
-    void endFrame();
+	void beginFrame(const Point3D & offset, bool bTileMode, bool bUseTwoPasses);
+	void insertParticle(ImpParticle* p);
+	void drawSurface(bool bUseTwoPasses);
+	void drawSurfaceSorted(const Point3D & eye, bool bUseTwoPasses);
 
-    void insertParticle(ImpParticle* pParticle);
+	int getNoTiles();
+	ImpTile* getTile(int tileNo);
+	Point3D getTileOffset(int tileNo);
 
-    void drawSurface();
-    void drawSurfaceSorted(Point3D& pPoint);
-    void drawTile(ImpTile* pTile);
-    void drawTile(int x, int y, int z);
+	void setTileIndexToDraw(int no = -1) { m_nTileIndexToDraw = no; }
+	int getTileIndexToDraw() const { return m_nTileIndexToDraw; }
+	Point3D getRenderDim() { return m_RenderDimension; }
+	float getRenderMargin() { return m_fRenderMargin; }
+	Point3D getLastTilesOffset() { return m_LastTileOffset; }
 
-    int getNoTiles();
-    ImpTile* getTile(int index);
-    Point3D getTileOffset(int index);
+#if(MT_ENABLED == 1)
+	void drawSurfaceSortedMT(bool depthSort, Point3D const& eye);
+#endif
 
-    SweepRenderer* getRenderer() { return m_sweepRenderer; }
-    void setMaxNoTilesToDraw(int maxnot) { maxNoTileToDraw = maxnot; }
-    Point3D& getRenderDim() { return render_dim; }
-    Point3D& getLastTilesOffset() { return last_tiles_offset; }
+	void endFrame(bool bUseTwoPasses);
+
+	// These should only be used for debugging purposes
+	void drawTile(ImpTile* pTile, bool bUseTwoPasses);
+	void drawTile(int x, int y, int z, bool bUseTwoPasses);
+
+	void setRenderContext(void* pRenderContext);
+
+	void setCubeWidth(float w) { m_fCubeWidth = w; }
+	void setRenderRadius(float r) { m_fRenderRadius = r; }
+	void setCuttoffRadius(float r) { m_fCuttoffRadius = r; }
 
 private:
-    void addParticleToTile(ImpParticle* pParticle, int x, int y, int z);
-    ImpTile* findTile(int x, int y, int z);
-    ImpTile* createTile(int x, int y, int z);
+	SmartArray<ImpTile*> m_Tiles;
 
-    Point3D calcTileCorner(int x, int y, int z);
-    Point3D calcTileOffset(int x, int y, int z);
+	int m_nTileIndexToDraw;
+	Point3D m_LastTileOffset;
 
-public:
-    /* +00 */ SweepRenderer* m_sweepRenderer;
-    /* +04 */ SmartArray<ImpTile*, 0, 16> tiles;
-    /* +10 */ int maxNoTileToDraw;
-    /* +20 */ Point3D last_tiles_offset;
-    /* +30 */ Point3D offset;
-    /* +40 */ Point3D render_dim;
-    /* +50 */ float render_margin;
-    /* +60 */ Point3D corner_offset;
+	Point3D m_Offset;
+	Point3D m_RenderDimension;
+	float m_fRenderMargin;
+	Point3D m_CornerOffset;
+	bool m_bTileMode;
+	void * m_pRenderContext;
+	const matrix3x4_t * m_pMatrices;
+	int m_nNumberOfMatrices;
+	float m_fCubeWidth, m_fRenderRadius, m_fCuttoffRadius;
+	
+	// This renderer will NOT be used to render, but is used to make sure that we have the correct dimensions.
+	// Failure to do so will display incorrectly the blob. In the current state of the code,
+	// esp. regarding the memory cost of the renderer, there is a lot of wasted memory here (~32 Kb) but that's the safe way for the moment.
+	// Revisit this to only include the calculation (could we even make the calculation shared by all implementations?).
+	// Also this potentially can have some side effects with BeginTile(), DrawTile(), EndTile() not being called. Revisit this...
+	BLOB_RENDERER_CLASS* m_pRenderer;
+
+	Point3D calcTileCorner(int x, int y, int z);
+	Point3D calcTileOffset(int x, int y, int z);
+
+#if(MT_ENABLED == 1)
+	void launchThreads();
+#endif
+
+	void addParticleToTile(ImpParticle* p, int x, int y, int z);
+	ImpTile* findTile(int x, int y, int z);
+	ImpTile* createTile(int x, int y, int z);
 };
 
 class ImpTilerFactory
 {
 public:
-    ImpTilerFactory();
+	// Returns the instance so we can keep old behavior.
+	static ImpTilerFactory * CreateInstance();
+	static void ReleaseInstance();
 
-    ImpTiler* getTiler();
-    void returnTiler(ImpTiler* pTiler);
+	FORCEINLINE static ImpTilerFactory * GetInstance()
+	{
+		return s_pInstance;
+	}
 
-    static ImpTilerFactory* factory;
+	ImpTiler * AcquireTiler();
+	void ReleaseTiler(ImpTiler * pTiler);
+
+	void ClearImpTilers(); // called upon Shutdown
 
 private:
-    SmartArray<ImpTiler*, 0, 16> m_tilers;
-};
+	ImpTilerFactory();
+	~ImpTilerFactory();
 
-extern Point3D tile_debug_color;
+	ImpTilerFactory(const ImpTilerFactory & other);
+	ImpTilerFactory & operator=(const ImpTilerFactory & other);
 
-float frand();
-int trunc(float f);
-void drawTile(ImpTile* pTile, SweepRenderer* pRenderer);
+	static void ClearImpTilers( void* pUserData );
 
-class C
-{
-public:
-    static bool gt(ImpTile* a, ImpTile* b);
+	SmartArray<ImpTiler*> m_tilers;
+	CThreadFastMutex m_Mutex; // Contentions should be really rare. Use a fast mutex.
+	bool m_bAddedToMaterials;
+
+	static ImpTilerFactory* s_pInstance;
 };
 
 #endif // IMPTILER_H

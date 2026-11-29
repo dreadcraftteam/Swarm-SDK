@@ -78,7 +78,7 @@ END_DATADESC()
 void CNPC_Surface::Precache()
 {
 	PrecacheModel("models/Hydra.mdl");
-	PrecacheEffect("watersplash");
+	//PrecacheEffect("watersplash");
 	BaseClass::Precache();
 }
 
@@ -154,8 +154,6 @@ void CNPC_Surface::VPhysicsCollision(int index, gamevcollisionevent_t* pEvent)
 {
 	BaseClass::VPhysicsCollision(index, pEvent);
 
-	// the sphere hit is:  i = pEvent->pObjects[index]->GetGameIndex();
-	// CBaseEntity *pHit = pEvent->pEntities[!index];
 	int nSphere = pEvent->pObjects[index]->GetGameIndex();
 
 	m_bContact[nSphere] = true;
@@ -178,7 +176,7 @@ void CNPC_Surface::VPhysicsCollision(int index, gamevcollisionevent_t* pEvent)
 
 		// FIXME: needs to be the correct vector for the impact!
 		rad.NormalizeInPlace();
-		data.m_vNormal = Vector( 0, 0, 1 );
+		data.m_vNormal = Vector(0, 0, 1);
 		data.m_flScale = 0.1f;
 		DispatchEffect("watersplash", data);
 	}
@@ -653,13 +651,13 @@ void CLennardJonesForce::AddForces(IPhysicsObject** pObject, int nObjects, float
 	m_fMaxAttraction = lj_MaxAttraction.GetFloat();
 
 	// FIXME: this isn't thread safe
-	static SmartArray<PhysParticle> imp_particles_sa; // This doesn't specify alignment, might have problems with SSE
+	SmartArray<PhysParticle> imp_particles_sa; // This doesn't specify alignment, might have problems with SSE
 	while (imp_particles_sa.size < nObjects)
 	{
 		imp_particles_sa.pushAutoSize(PhysParticle());
 	}
-	// Should this be a class variable still?
-	PhysTiler* m_pPhysTiler = PhysTilerFactory::factory->getTiler();
+	// NOTE: PhysTilerFactory::factory is a static pointer in the current blobulator API.
+	PhysTiler* m_pPhysTiler = new PhysTiler(npc_surface_nearby.GetFloat(), 0.0f);
 
 	m_pPhysTiler->setCacheParams(m_fInteractionRadius, 0.0f);
 
@@ -682,58 +680,76 @@ void CLennardJonesForce::AddForces(IPhysicsObject** pObject, int nObjects, float
 		m_pPhysTiler->insertParticle(particle);
 	}
 
-	m_pPhysTiler->processTiles();
+	// NOTE: processTiles() is commented out in the current phystiler.h.
+	// We skip it and go straight to the iteration API.
 
 	float timeStep = 1.0f; // This should be customizable
 	float nearNeighborInteractionRadius = 2.3f;
 	float nearNeighborInteractionRadiusSq = nearNeighborInteractionRadius * nearNeighborInteractionRadius;
 
-	PhysParticleCache* pCache = m_pPhysTiler->getParticleCache();
+	// NOTE: getParticleCache() is commented out in the current phystiler.h.
+	// We use the iteration API instead: beginIteration() / getNextParticleAndNeighbors() / endIteration().
+	m_pPhysTiler->beginIteration();
 
-	// Calculate number of near neighbors for each particle
-	for (int i = 0; i < nParticles; i++)
+	PhysParticle** neighbours;
+	int numNeighbours;
+
+	// First pass: calculate neighbor counts
+	PhysParticle* p1 = m_pPhysTiler->getNextParticleAndNeighbors(&neighbours, &numNeighbours);
+	while (p1 != NULL)
 	{
-		PhysParticle* b1 = &(imp_particles_sa[i]);
-
-		PhysParticleAndDist* node = pCache->get(b1);
-
-		while (node->particle != NULL)
+		for (int i = 0; i < numNeighbours; i++)
 		{
-			PhysParticle* b2 = node->particle;
+			PhysParticle* p2 = neighbours[i];
+			if (p2 == p1)
+				continue;
 
-			// Compare addresses of the two particles. This makes sure we apply a force only once between a pair of particles.
-			if (b1 < b2 && node->distSq < nearNeighborInteractionRadiusSq)
+			// Compare addresses to apply the force only once per pair.
+			if (p1 < p2)
 			{
-				b1->neighbor_count++;
-				b2->neighbor_count++;
+				Vector diff = p2->center.AsVector() - p1->center.AsVector();
+				float distSq = diff.LengthSqr();
+				if (distSq < nearNeighborInteractionRadiusSq)
+				{
+					p1->neighbor_count++;
+					p2->neighbor_count++;
+				}
 			}
-
-			node++;
 		}
+
+		p1 = m_pPhysTiler->getNextParticleAndNeighbors(&neighbours, &numNeighbours);
 	}
 
-	// Calculate forces on particles due to other particles
-	for (int i = 0; i < nParticles; i++)
+	m_pPhysTiler->endIteration();
+
+	// Second pass: apply forces
+	m_pPhysTiler->beginIteration();
+
+	p1 = m_pPhysTiler->getNextParticleAndNeighbors(&neighbours, &numNeighbours);
+	while (p1 != NULL)
 	{
-		PhysParticle* b1 = &(imp_particles_sa[i]);
-
-		PhysParticleAndDist* node = pCache->get(b1);
-
-		while (node->particle != NULL)
+		for (int i = 0; i < numNeighbours; i++)
 		{
-			PhysParticle* b2 = node->particle;
+			PhysParticle* p2 = neighbours[i];
+			if (p2 == p1)
+				continue;
 
-			// Compare addresses of the two particles. This makes sure we apply a force only once between a pair of particles.
-			if (b1 < b2)
+			if (p1 < p2)
 			{
-				addParticleForce(b1, b2, node->distSq, flStrength, timeStep);
+				Vector diff = p2->center.AsVector() - p1->center.AsVector();
+				float distSq = diff.LengthSqr();
+				addParticleForce(p1, p2, distSq, flStrength, timeStep);
 			}
-
-			node++;
 		}
+
+		p1 = m_pPhysTiler->getNextParticleAndNeighbors(&neighbours, &numNeighbours);
 	}
+
+	m_pPhysTiler->endIteration();
+
 	m_pPhysTiler->endFrame();
-	PhysTilerFactory::factory->returnTiler(m_pPhysTiler); // Should this be a class variable still?
+	PhysTilerFactory::factory->returnTiler(m_pPhysTiler);
+	delete m_pPhysTiler;
 
 	// forces into output array
 	for (int i = 0; i < nObjects; i++)
@@ -837,7 +853,22 @@ void CNPC_BlobArmTest::RunAI(void)
 
 			Vector vecVel;
 			m_pSpheres[i]->GetVelocity(&vecVel, NULL);
+
+			if (vecVel.LengthSqr() > 100000.0f)
+			{
+				vecVel = vecVel.Normalized() * 300.0f;
+				m_pSpheres[i]->SetVelocity(&vecVel, NULL);
+			}
+
 			Vector estPos = m_vecSurfacePos[i] + vecVel * projection;
+
+			if (estPos.DistTo(m_vecStart) > 2000.0f)
+			{
+				estPos = m_vecStart;
+				Vector zero(0, 0, 0);
+				m_pSpheres[i]->SetVelocity(&zero, NULL);
+				m_pSpheres[i]->SetPosition(m_vecStart, QAngle(0, 0, 0), false);
+			}
 
 			particle->center = estPos * (1.0 / m_flRadius);
 			particle->group = 0;
@@ -846,8 +877,6 @@ void CNPC_BlobArmTest::RunAI(void)
 			m_pPhysTiler->insertParticle(particle);
 		}
 	}
-
-	m_pPhysTiler->processTiles();
 
 	m_pPhysTiler->beginIteration();
 
@@ -1126,8 +1155,11 @@ IMotionEvent::simresult_e CBlobFountainController::Simulate(IPhysicsMotionContro
 	}
 
 
-	if (m_pOwner->m_bPause) return IMotionEvent::SIM_NOTHING;
-	if (CAI_BaseNPC::m_nDebugBits & bits_debugDisableAI) return IMotionEvent::SIM_NOTHING;
+	if (m_pOwner->m_bPause)
+		return IMotionEvent::SIM_NOTHING;
+
+	if (CAI_BaseNPC::m_nDebugBits & bits_debugDisableAI)
+		return IMotionEvent::SIM_NOTHING;
 
 	bool newPause = CAI_BaseNPC::m_nDebugBits & bits_debugDisableAI;
 
