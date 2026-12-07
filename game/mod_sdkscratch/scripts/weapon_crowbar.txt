@@ -3,7 +3,7 @@
 WeaponData
 {
 	"CycleTime"			"0.4"
-	"Damage"			"50"
+	"Damage"			"15"
 
 	// Weapon data is loaded by both the Game and Client DLLs.
 	"printname"			"#SDK_Weapon_Crowbar"
