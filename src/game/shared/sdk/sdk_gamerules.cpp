@@ -700,9 +700,9 @@ CAmmoDef* GetAmmoDef()
 			if (i == SDK_WEAPON_GRENADE || i == SDK_WEAPON_CROWBAR || i == SDK_WEAPON_SHOTGUN)
 				continue;
 
-			def.AddAmmoType("shotgun", DMG_BUCKSHOT, TRACER_LINE_AND_WHIZ, 0, 0, 200, 4.0f, 0);
-			def.AddAmmoType("pistol", DMG_BULLET, TRACER_LINE_AND_WHIZ, 0, 0, 200, 2.0f, 0);
-			def.AddAmmoType("mp5", DMG_BULLET, TRACER_LINE_AND_WHIZ, 0, 0, 200, 3.0f, 0);
+			def.AddAmmoType("shotgun", DMG_BUCKSHOT, TRACER_LINE_AND_WHIZ, 0, 0, 200, 1.0f, 0);
+			def.AddAmmoType("pistol", DMG_BULLET, TRACER_LINE_AND_WHIZ, 0, 0, 200, 1.0f, 0);
+			def.AddAmmoType("mp5", DMG_BULLET, TRACER_LINE_AND_WHIZ, 0, 0, 200, 1.0f, 0);
 		}
 
 		def.AddAmmoType("grenades", DMG_BLAST, TRACER_NONE, 0, 0, 4, 1, 0);
