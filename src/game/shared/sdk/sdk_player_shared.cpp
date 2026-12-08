@@ -159,7 +159,7 @@ void CSDKPlayer::FireBullet(
 		// add damage to entity that we hit
 
 #ifdef GAME_DLL
-		CTakeDamageInfo info(pevAttacker, pevAttacker, fCurrentDamage, iDamageType);
+		/*CTakeDamageInfo info(pevAttacker, pevAttacker, fCurrentDamage, iDamageType);
 		info.SetDamagePosition(tr.endpos);
 		info.SetDamageType(info.GetDamageType() & ~DMG_PREVENT_PHYSICS_FORCE);
 		
@@ -192,7 +192,17 @@ void CSDKPlayer::FireBullet(
 
 		info.SetAmmoType(iAmmoIndex);
 
-		tr.m_pEnt->TakeDamage(info);
+		tr.m_pEnt->TakeDamage(info);*/
+
+		ClearMultiDamage();
+
+		CTakeDamageInfo info(pevAttacker, pevAttacker, fCurrentDamage, iDamageType);
+		CalculateBulletDamageForce(&info, iBulletType, vecDir, tr.endpos);
+		tr.m_pEnt->DispatchTraceAttack(info, vecDir, &tr);
+
+		TraceAttackToTriggers(info, tr.startpos, tr.endpos, vecDir);
+
+		ApplyMultiDamage();
 #endif
 }
 

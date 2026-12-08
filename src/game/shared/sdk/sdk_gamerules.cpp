@@ -690,22 +690,23 @@ CAmmoDef* GetAmmoDef()
 	static CAmmoDef def;
 	static bool bInitted = false;
 
-	if ( !bInitted )
+	if (!bInitted)
 	{
 		bInitted = true;
 
-		for (int i=WEAPON_NONE+1;i<SDK_WEAPON_MAX;i++)
+		for (int i = WEAPON_NONE + 1; i < SDK_WEAPON_MAX; i++)
 		{
-			//Tony; ignore grenades, shotgun and the crowbar, grenades and shotgun are handled seperately because of their damage type not being DMG_BULLET.
+			// Tony; ignore grenades, shotgun and the crowbar, grenades and shotgun are handled seperately because of their damage type not being DMG_BULLET.
 			if (i == SDK_WEAPON_GRENADE || i == SDK_WEAPON_CROWBAR || i == SDK_WEAPON_SHOTGUN)
 				continue;
 
-			def.AddAmmoType( WeaponIDToAlias(i), DMG_BULLET, TRACER_LINE_AND_WHIZ, 0, 0, 200/*MAX carry*/, 1, 0 );
+			def.AddAmmoType("shotgun", DMG_BUCKSHOT, TRACER_LINE_AND_WHIZ, 0, 0, 200, 4.0f, 0);
+			def.AddAmmoType("pistol", DMG_BULLET, TRACER_LINE_AND_WHIZ, 0, 0, 200, 2.0f, 0);
+			def.AddAmmoType("mp5", DMG_BULLET, TRACER_LINE_AND_WHIZ, 0, 0, 200, 3.0f, 0);
 		}
 
-		// def.AddAmmoType( BULLET_PLAYER_50AE,		DMG_BULLET, TRACER_LINE, 0, 0, "ammo_50AE_max",		2400, 0, 10, 14 );
-		def.AddAmmoType( "shotgun", DMG_BUCKSHOT, TRACER_NONE, 0, 0,	200/*MAX carry*/, 1, 0 );
-		def.AddAmmoType( "grenades", DMG_BLAST, TRACER_NONE, 0, 0,	4/*MAX carry*/, 1, 0 );	}
+		def.AddAmmoType("grenades", DMG_BLAST, TRACER_NONE, 0, 0, 4, 1, 0);
+	}
 
 	return &def;
 }
